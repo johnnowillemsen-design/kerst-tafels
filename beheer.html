@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kerst – beheer reserveringen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#123f31;--red:#d6243a;--ink:#1b2b25}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f6f1e7;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+header{background:var(--bg);color:#fff;padding:22px 16px}
+h1{font:700 clamp(28px,6vw,40px)/1.05 Fraunces,Georgia,serif;margin:0}
+.wrap{max-width:1100px;margin:0 auto}
+main{padding:20px 16px 40px}
+button,input{font:inherit}
+input{font-size:16px;padding:11px 12px;border-radius:10px;border:2px solid #9fb3a9}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--bg);color:#fff;font-weight:700;cursor:pointer}
+.btn.l{background:transparent;color:var(--bg);border:2px solid var(--bg)}
+.del{min-height:40px;padding:0 12px;border-radius:8px;border:2px solid var(--red);background:transparent;color:var(--red);font-weight:700;cursor:pointer}
+.del.zeker{background:var(--red);color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0 0 18px}
+.stats b{display:block;font:700 34px Fraunces,serif;color:var(--bg)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e3e0d8;vertical-align:top}
+th{background:#ebe6da;font-size:14px}
+.fout{color:var(--red);font-weight:600}
+:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+@media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid #e3e0d8}td{border:0;padding:3px 12px}td::before{content:attr(data-l);display:inline-block;width:7em;font-weight:600;color:#5b6b63}}
+@media print{.bar,.del,#login{display:none!important}header{background:none;color:#000;padding:0 0 10px}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Kerst – reserveringen</h1></div></header>
+<main class="wrap">
+  <form id="login">
+    <label for="pin" style="display:block;font-weight:600;margin-bottom:6px">Pincode</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
+    <button class="btn">Inloggen</button>
+    <p class="fout" id="lfout" role="status"></p>
+  </form>
+
+  <section id="app" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="bar">
+      <button type="button" class="btn" id="ververs">Verversen</button>
+      <button type="button" class="btn l" id="csv">Download als Excel (CSV)</button>
+      <button type="button" class="btn l" id="print">Afdrukken</button>
+      <button type="button" class="btn l" id="sort">Sorteer op tafel</button>
+    </div>
+    <p class="fout" id="afout" role="status"></p>
+    <table>
+      <thead><tr><th>Naam</th><th>Pers.</th><th>Tafels</th><th>Telefoon</th><th>Opmerking</th><th>Geboekt</th><th></th></tr></thead>
+      <tbody id="rij"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+{
+const API="/api/reserveringen";
+// Stoelen per tafel, gelijk aan index.html
+const CAP={1:4,2:2,3:4,4:4,5:2,6:4,7:4,8:4,9:2,10:4,11:4,12:4,13:4,14:4,15:4,16:2,17:4,18:4,19:4,20:4,21:4,22:4,23:4,24:4,25:4};
+const TOTAAL=Object.values(CAP).reduce((a,b)=>a+b,0);
+const $=id=>document.getElementById(id);
+let pin='', lijst=[], opTafel=false;
+try{pin=sessionStorage.getItem('kpin')||''}catch(e){}
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tafels=r=>Object.entries(r.stoelen).map(([t,s])=>`${t} (${s.length})`).join(', ');
+const eerste=r=>Math.min(...Object.keys(r.stoelen).map(Number));
+const tijd=iso=>new Date(iso).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+
+async function laad(){
+  $('afout').textContent='';
+  try{
+    const r=await fetch(`${API}?pin=${encodeURIComponent(pin)}`,{cache:'no-store'});
+    if(r.status===401){pin='';try{sessionStorage.removeItem('kpin')}catch(e){};$('app').hidden=true;$('login').hidden=false;$('lfout').textContent='Onjuiste pincode.';return}
+    if(!r.ok)throw 0;
+    lijst=(await r.json()).lijst;
+    try{sessionStorage.setItem('kpin',pin)}catch(e){}
+    $('login').hidden=true;$('app').hidden=false;toon();
+  }catch(e){$('afout').textContent='Laden lukte niet. Probeer Verversen.'}
+}
+
+function toon(){
+  const pers=lijst.reduce((a,r)=>a+r.personen,0);
+  const vol=Object.keys(CAP).filter(t=>lijst.reduce((a,r)=>a+(r.stoelen[t]?.length||0),0)>=CAP[t]).length;
+  $('stats').innerHTML=`<span><b>${lijst.length}</b>reserveringen</span><span><b>${pers}</b>personen</span><span><b>${TOTAAL-pers}</b>stoelen nog vrij van ${TOTAAL}</span><span><b>${vol}</b>tafels vol</span>`;
+  const rijen=[...lijst].sort(opTafel?(a,b)=>eerste(a)-eerste(b):(a,b)=>a.tijd.localeCompare(b.tijd));
+  $('rij').innerHTML=rijen.length?rijen.map(r=>`<tr>
+    <td data-l="Naam"><b>${esc(r.naam)}</b></td><td data-l="Personen">${r.personen}</td><td data-l="Tafels">${esc(tafels(r))}</td>
+    <td data-l="Telefoon">${r.tel?`<a href="tel:${esc(r.tel)}">${esc(r.tel)}</a>`:''}</td><td data-l="Opmerking">${esc(r.opm)}</td>
+    <td data-l="Geboekt">${esc(tijd(r.tijd))}</td><td><button type="button" class="del" data-id="${esc(r.id)}">Verwijder</button></td></tr>`).join('')
+    :'<tr><td colspan="7">Nog geen reserveringen.</td></tr>';
+}
+
+$('login').addEventListener('submit',e=>{e.preventDefault();pin=$('pin').value.trim();$('lfout').textContent='';if(pin)laad()});
+$('ververs').addEventListener('click',laad);
+$('print').addEventListener('click',()=>window.print());
+$('sort').addEventListener('click',()=>{opTafel=!opTafel;$('sort').textContent=opTafel?'Sorteer op tijd':'Sorteer op tafel';toon()});
+$('csv').addEventListener('click',()=>{
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const regels=[['Naam','Personen','Tafels','Telefoon','Opmerking','Geboekt'].join(';'),
+    ...lijst.map(r=>[r.naam,r.personen,tafels(r),r.tel,r.opm,tijd(r.tijd)].map(q).join(';'))];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+regels.join('\r\n')],{type:'text/csv'}));
+  a.download='kerst-reserveringen.csv';a.click();
+});
+// Verwijderen: eerste klik vraagt bevestiging, tweede klik verwijdert
+$('rij').addEventListener('click',async e=>{
+  const b=e.target.closest('.del');if(!b)return;
+  if(!b.classList.contains('zeker')){b.classList.add('zeker');b.textContent='Zeker?';setTimeout(()=>{b.classList.remove('zeker');b.textContent='Verwijder'},4000);return}
+  b.disabled=true;
+  try{
+    const r=await fetch(`${API}?pin=${encodeURIComponent(pin)}&id=${encodeURIComponent(b.dataset.id)}`,{method:'DELETE'});
+    if(!r.ok)throw 0;
+  }catch(err){$('afout').textContent='Verwijderen lukte niet.'}
+  laad();
+});
+
+if(pin)laad();
+}
+</script>
+</body>
+</html>
