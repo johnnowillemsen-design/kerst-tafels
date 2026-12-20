@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kerst – uw tafel is geboekt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#123f31;color:#fff;font:17px/1.6 Figtree,system-ui,sans-serif;display:grid;place-items:center;padding:24px 16px}
+.kaart{max-width:560px;width:100%;background:#fff;color:#1b2b25;border-radius:20px;padding:32px 24px;text-align:center}
+.vink{width:72px;height:72px;margin:0 auto 16px;border-radius:50%;background:#d6243a;display:grid;place-items:center}
+h1{font:700 clamp(30px,7vw,42px)/1.1 Fraunces,Georgia,serif;margin:0 0 12px;color:#123f31}
+.samen{font-weight:600;margin:0 0 20px}
+.info{text-align:left;background:#f6f1e7;border-radius:14px;padding:16px 18px;margin:0 0 20px}
+.info p{margin:0 0 10px}.info p:last-child{margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid #123f31;color:#123f31;font-weight:700;text-decoration:none}
+.klein{font-size:15px;color:#5b6b63;margin:18px 0 0}
+a:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="kaart">
+  <div class="vink" aria-hidden="true">
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+  </div>
+  <h1>Uw tafel is geboekt!</h1>
+  <p class="samen" id="samen">Bedankt voor uw reservering. We kijken ernaar uit u met Kerst te verwelkomen.</p>
+
+  <div class="info">
+    <p>We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.</p>
+    <p>Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
+  </div>
+
+  <a class="btn" href="/">Terug naar de plattegrond</a>
+  <p class="klein">Iets wijzigen of afzeggen? Bel of app <span style="white-space:nowrap">06 38 07 46 07</span>.</p>
+</main>
+<script>
+{
+  const q=new URLSearchParams(location.search);
+  const naam=q.get('naam'), p=+q.get('p'), t=q.get('t');
+  if(naam&&p&&t){
+    document.getElementById('samen').textContent=
+      `Bedankt, ${naam}! U zit met ${p===1?'1 persoon':p+' personen'} aan ${t}. We kijken ernaar uit u met Kerst te verwelkomen.`;
+  }
+}
+</script>
+</body>
+</html>
