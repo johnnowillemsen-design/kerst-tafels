@@ -6,8 +6,17 @@
 // DELETE /api/reserveringen?pin=XXXX&id=... -> reservering verwijderen      (beheer)
 //
 // De pincode voor beheer staat in de omgevingsvariabele BEHEER_PIN (instellen in Netlify).
+//
+// Bevestigingsmail: stel in Netlify deze omgevingsvariabelen in.
+//   SMTP_HOST   bijv. smtp.gmail.com
+//   SMTP_PORT   bijv. 465
+//   SMTP_USER   het e-mailadres waarmee je verstuurt
+//   SMTP_PASS   het wachtwoord (bij Gmail: een app-wachtwoord)
+//   MAIL_KOPIE  (optioneel) adres dat een kopie van elke reservering krijgt; standaard SMTP_USER
+// Zonder deze instellingen werkt reserveren gewoon, alleen zonder mail.
 
 import { getStore } from "@netlify/blobs";
+import nodemailer from "nodemailer";
 
 // Aantal stoelen per tafel. Moet overeenkomen met de plattegrond in index.html.
 const CAP = {
@@ -20,7 +29,7 @@ const KEY = "reserveringen";
 
 // Reserveren is alleen open tussen deze tijden (Nederlandse tijd). Beheer werkt altijd.
 const OPEN_VANAF = 13; // 13:00
-const OPEN_TOT = 19;   // 19:00
+const OPEN_TOT = 17;   // 17:00
 
 function isOpen() {
   const uur = Number(new Intl.DateTimeFormat("en-GB", {
@@ -56,6 +65,8 @@ const tekst = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 function controleer(body) {
   const naam = tekst(body?.naam, 80);
   if (!naam) return { fout: "Vul je naam in." };
+  const mail = tekst(body?.mail, 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { fout: "Vul een geldig e-mailadres in." };
   const tel = tekst(body?.tel, 30);
   const opm = tekst(body?.opm, 500);
   const stoelen = {};
@@ -68,7 +79,62 @@ function controleer(body) {
   }
   if (!totaal) return { fout: "Kies minstens één stoel." };
   if (totaal > 40) return { fout: "Te veel stoelen in één reservering." };
-  return { naam, tel, opm, stoelen, personen: totaal };
+  return { naam, mail, tel, opm, stoelen, personen: totaal };
+}
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function tafelTekst(stoelen) {
+  const delen = Object.entries(stoelen).map(([t, s]) => `tafel ${t} (${s.length} ${s.length === 1 ? "stoel" : "stoelen"})`);
+  return delen.length < 2 ? delen.join("") : delen.slice(0, -1).join(", ") + " en " + delen.at(-1);
+}
+
+// Stuurt de gast een bevestiging en de eigenaar een kopie. Geeft true terug als de mail aan de gast is verstuurd.
+async function stuurMail(r) {
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_KOPIE } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return false;
+  const port = Number(SMTP_PORT || 465);
+  const transport = nodemailer.createTransport({
+    host: SMTP_HOST, port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASS },
+  });
+  const plek = tafelTekst(r.stoelen);
+  const pers = r.personen === 1 ? "1 persoon" : `${r.personen} personen`;
+  const tekstMail = [
+    `Beste ${r.naam},`,
+    "",
+    `Uw tafel is geboekt! U zit met ${pers} aan ${plek}.`,
+    "",
+    "We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.",
+    "",
+    "Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.",
+    "",
+    "Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.",
+    "",
+    "We kijken ernaar uit u met Kerst te verwelkomen!",
+  ].join("\n");
+  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#1b2b25;max-width:560px">
+<div style="background:#123f31;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;font-size:24px;font-weight:bold">Uw tafel is geboekt!</div>
+<div style="background:#ffffff;border:1px solid #e3e0d8;border-top:0;padding:20px 24px;border-radius:0 0 12px 12px">
+<p>Beste ${esc(r.naam)},</p>
+<p>U zit met <b>${esc(pers)}</b> aan <b>${esc(plek)}</b>.</p>
+<p style="background:#f6f1e7;padding:12px 14px;border-radius:8px">We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.<br><br>Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
+<p>Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.</p>
+<p>We kijken ernaar uit u met Kerst te verwelkomen!</p>
+</div></div>`;
+  const van = `"Kerst reserveringen" <${SMTP_USER}>`;
+  let gelukt = false;
+  try {
+    await transport.sendMail({ from: van, to: r.mail, replyTo: MAIL_KOPIE || SMTP_USER, subject: "Uw tafel is geboekt – Kerst", text: tekstMail, html });
+    gelukt = true;
+  } catch (e) { console.error("Mail aan gast mislukt:", e.message); }
+  try {
+    await transport.sendMail({
+      from: van, to: MAIL_KOPIE || SMTP_USER, replyTo: r.mail,
+      subject: `Nieuwe reservering: ${r.naam} (${pers})`,
+      text: `${r.naam} heeft gereserveerd: ${pers} aan ${plek}.\nE-mail: ${r.mail}\nTelefoon: ${r.tel || "-"}\nOpmerking: ${r.opm || "-"}${gelukt ? "" : "\n\nLet op: de bevestiging aan de gast kon niet worden verstuurd."}`,
+    });
+  } catch (e) { console.error("Kopie aan eigenaar mislukt:", e.message); }
+  return gelukt;
 }
 
 export default async (req) => {
@@ -107,7 +173,10 @@ export default async (req) => {
       if (botsing) return json({ fout: "Een of meer van je stoelen zijn net door iemand anders gereserveerd.", bezet: b }, 409);
       const nieuw = { id: crypto.randomUUID(), tijd: new Date().toISOString(), ...r };
       const res = await schrijf([...lijst, nieuw], etag);
-      if (res.modified) return json({ ok: true, id: nieuw.id, personen: r.personen });
+      if (res.modified) {
+        const mail = await stuurMail(nieuw);
+        return json({ ok: true, id: nieuw.id, personen: r.personen, mail });
+      }
     }
     return json({ fout: "Het is even druk. Probeer het over een paar seconden nog eens." }, 503);
   }
