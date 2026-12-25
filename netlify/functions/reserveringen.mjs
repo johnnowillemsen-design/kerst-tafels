@@ -25,17 +25,24 @@ const CAP = {
   20: 4, 21: 4, 22: 4, 23: 4, 24: 4, 25: 4,
 };
 
-const KEY = "reserveringen";
 
-// Reserveren is alleen open tussen deze tijden (Nederlandse tijd). Beheer werkt altijd.
-const OPEN_VANAF = 13; // 13:00
-const OPEN_TOT = 20;   // 20:00
+// ===== Instellingen voor het huidige evenement =====
+const EVENT = {
+  key: "brunch-2026-12-26",                  // aparte lijst per evenement
+  naam: "Brunch Tweede Kerstdag",
+  wanneer: "zaterdag 26 december om 11:00",
+  open: new Date("2026-12-25T20:00:00+01:00"), // reserveren opent
+  dicht: new Date("2026-12-26T10:00:00+01:00"), // reserveren sluit
+  geblokkeerd: [11, 12, 13],                 // tafels niet te reserveren (koffie en buffet)
+};
+// Lijsten die de beheerpagina kan tonen
+const LIJSTEN = { brunch: EVENT.key, diner: "reserveringen" };
 
-function isOpen() {
-  const uur = Number(new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Amsterdam", hour: "numeric", hourCycle: "h23",
-  }).format(new Date()));
-  return uur >= OPEN_VANAF && uur < OPEN_TOT;
+function status() {
+  const nu = new Date();
+  if (nu < EVENT.open) return { open: false, melding: "Reserveren voor de brunch opent vanavond om 20:00." };
+  if (nu >= EVENT.dicht) return { open: false, melding: "Reserveren voor de brunch is gesloten." };
+  return { open: true };
 }
 
 const json = (body, status = 200) =>
@@ -113,35 +120,35 @@ async function stuurMail(r) {
   const tekstMail = [
     `Beste ${r.naam},`,
     "",
-    `Uw tafel is geboekt! U zit met ${pers} aan ${plek}.`,
+    `Uw tafel is geboekt voor de brunch op Tweede Kerstdag, ${EVENT.wanneer}. U zit met ${pers} aan ${plek}.`,
     "",
     "We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.",
     "",
-    "Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.",
+    "Tijdens de brunch vragen we u vriendelijk om uw huisdieren in de camper te laten.",
     "",
     "Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.",
     "",
-    "We kijken ernaar uit u met Kerst te verwelkomen!",
+    "We kijken ernaar uit u bij de brunch te verwelkomen!",
   ].join("\n");
   const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#1b2b25;max-width:560px">
 <div style="background:#123f31;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;font-size:24px;font-weight:bold">Uw tafel is geboekt!</div>
 <div style="background:#ffffff;border:1px solid #e3e0d8;border-top:0;padding:20px 24px;border-radius:0 0 12px 12px">
 <p>Beste ${esc(r.naam)},</p>
-<p>U zit met <b>${esc(pers)}</b> aan <b>${esc(plek)}</b>.</p>
-<p style="background:#f6f1e7;padding:12px 14px;border-radius:8px">We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.<br><br>Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
+<p>U bent van harte welkom bij de brunch op Tweede Kerstdag, <b>${esc(EVENT.wanneer)}</b>.<br>U zit met <b>${esc(pers)}</b> aan <b>${esc(plek)}</b>.</p>
+<p style="background:#f6f1e7;padding:12px 14px;border-radius:8px">We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.<br><br>Tijdens de brunch vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
 <p>Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.</p>
-<p>We kijken ernaar uit u met Kerst te verwelkomen!</p>
+<p>We kijken ernaar uit u bij de brunch te verwelkomen!</p>
 </div></div>`;
-  const van = `"Kerst reserveringen" <${SMTP_USER}>`;
+  const van = `"Reserveringen ${EVENT.naam}" <${SMTP_USER}>`;
   let gelukt = false;
   try {
-    await transport.sendMail({ from: van, to: r.mail, replyTo: MAIL_KOPIE || SMTP_USER, subject: "Uw tafel is geboekt – Kerst", text: tekstMail, html });
+    await transport.sendMail({ from: van, to: r.mail, replyTo: MAIL_KOPIE || SMTP_USER, subject: `Uw tafel is geboekt – ${EVENT.naam}`, text: tekstMail, html });
     gelukt = true;
   } catch (e) { console.error("Mail aan gast mislukt:", e.message); }
   try {
     await transport.sendMail({
       from: van, to: MAIL_KOPIE || SMTP_USER, replyTo: r.mail,
-      subject: `Nieuwe reservering: ${r.naam} (${pers})`,
+      subject: `Nieuwe reservering brunch: ${r.naam} (${pers})`,
       text: `${r.naam} heeft gereserveerd: ${pers} aan ${plek}.\nE-mail: ${r.mail}\nTelefoon: ${r.tel || "-"}\nOpmerking: ${r.opm || "-"}${gelukt ? "" : "\n\nLet op: de bevestiging aan de gast kon niet worden verstuurd."}`,
     });
   } catch (e) { console.error("Kopie aan eigenaar mislukt:", e.message); }
@@ -152,6 +159,8 @@ export default async (req) => {
   const store = getStore({ name: "kerst", consistency: "strong" });
   const url = new URL(req.url);
   const pin = url.searchParams.get("pin");
+  // Beheer kan een oudere lijst bekijken met ?lijst=diner; gasten gebruiken altijd het huidige evenement
+  const KEY = (pin !== null && LIJSTEN[url.searchParams.get("lijst")]) || EVENT.key;
 
   const lees = async () => {
     const r = await store.getWithMetadata(KEY, { type: "json" });
@@ -167,15 +176,18 @@ export default async (req) => {
       if (!pinOk(pin)) return json({ fout: "Onjuiste pincode." }, 401);
       return json({ lijst });
     }
-    return json({ bezet: bezet(lijst), open: isOpen() });
+    return json({ bezet: bezet(lijst), geblokkeerd: EVENT.geblokkeerd, ...status() });
   }
 
   if (req.method === "POST") {
-    if (!isOpen()) return json({ fout: "Reserveren is gesloten. Vanaf 13:00 kunt u weer reserveren.", gesloten: true }, 403);
+    const st = status();
+    if (!st.open) return json({ fout: st.melding, melding: st.melding, gesloten: true }, 403);
     let body;
     try { body = await req.json(); } catch { return json({ fout: "Ongeldige aanvraag." }, 400); }
     const r = controleer(body);
     if (r.fout) return json({ fout: r.fout }, 400);
+    if (Object.keys(r.stoelen).some((t) => EVENT.geblokkeerd.includes(Number(t))))
+      return json({ fout: "Deze tafel is niet te reserveren." }, 400);
 
     for (let poging = 0; poging < 5; poging++) {
       const { lijst, etag } = await lees();
