@@ -20,7 +20,7 @@ import nodemailer from "nodemailer";
 
 // Aantal stoelen per tafel. Moet overeenkomen met de plattegrond in index.html.
 const CAP = {
-  1: 4, 2: 2, 3: 4, 4: 4, 5: 2, 6: 4, 7: 4, 8: 4, 9: 2, 10: 4,
+  1: 4, 2: 2, 3: 4, 4: 4, 5: 2, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4,
   11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 2, 17: 4, 18: 4, 19: 4,
   20: 4, 21: 4, 22: 4, 23: 4, 24: 4, 25: 4,
 };
@@ -28,7 +28,7 @@ const CAP = {
 const KEY = "reserveringen";
 
 // Reserveren is alleen open tussen deze tijden (Nederlandse tijd). Beheer werkt altijd.
-const OPEN_VANAF = 10; // 10:00
+const OPEN_VANAF = 13; // 13:00
 const OPEN_TOT = 17;   // 17:00
 
 function isOpen() {
@@ -91,8 +91,19 @@ function tafelTekst(stoelen) {
 
 // Stuurt de gast een bevestiging en de eigenaar een kopie. Geeft true terug als de mail aan de gast is verstuurd.
 async function stuurMail(r) {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_KOPIE } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return false;
+  // spaties en enters weghalen: die sluipen er makkelijk in bij kopiëren en plakken
+  const schoon = (v) => (v || "").replace(/\s+/g, "");
+  const SMTP_HOST = schoon(process.env.SMTP_HOST);
+  const SMTP_PORT = schoon(process.env.SMTP_PORT);
+  const SMTP_USER = schoon(process.env.SMTP_USER);
+  const SMTP_PASS = schoon(process.env.SMTP_PASS);
+  const MAIL_KOPIE = schoon(process.env.MAIL_KOPIE);
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    console.error(`Mail niet ingesteld: SMTP_HOST ${SMTP_HOST ? "ok" : "ontbreekt"}, SMTP_USER ${SMTP_USER ? "ok" : "ontbreekt"}, SMTP_PASS ${SMTP_PASS ? "ok" : "ontbreekt"}`);
+    return false;
+  }
+  // Controle-informatie in het logboek (nooit het wachtwoord zelf)
+  console.log(`Mail versturen via ${SMTP_HOST}:${SMTP_PORT || 465} als ${SMTP_USER}, wachtwoord van ${SMTP_PASS.length} tekens`);
   const port = Number(SMTP_PORT || 465);
   const transport = nodemailer.createTransport({
     host: SMTP_HOST, port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASS },
