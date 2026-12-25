@@ -31,7 +31,7 @@ const EVENT = {
   key: "brunch-2026-12-26",                  // aparte lijst per evenement
   naam: "Brunch Tweede Kerstdag",
   wanneer: "zaterdag 26 december om 11:00",
-  open: new Date("2026-12-25T18:00:00+01:00"), // reserveren opent
+  open: new Date("2026-12-25T21:00:00+01:00"), // reserveren opent
   dicht: new Date("2026-12-26T10:00:00+01:00"), // reserveren sluit
   geblokkeerd: [11, 12, 13],                 // tafels niet te reserveren (koffie en buffet)
 };
