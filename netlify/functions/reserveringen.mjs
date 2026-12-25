@@ -40,7 +40,7 @@ const LIJSTEN = { brunch: EVENT.key, diner: "reserveringen" };
 
 function status() {
   const nu = new Date();
-  if (nu < EVENT.open) return { open: false, melding: "Reserveren voor de brunch opent vanavond om 20:00." };
+  if (nu < EVENT.open) return { open: false, melding: "Reserveren voor de brunch opent vanavond om 18:00." };
   if (nu >= EVENT.dicht) return { open: false, melding: "Reserveren voor de brunch is gesloten." };
   return { open: true };
 }
