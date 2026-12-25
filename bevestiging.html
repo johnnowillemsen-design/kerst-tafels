@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Kerst – uw tafel is geboekt</title>
+<title>Brunch – uw tafel is geboekt</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -27,11 +27,11 @@ a:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
     <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
   </div>
   <h1>Uw tafel is geboekt!</h1>
-  <p class="samen" id="samen">Bedankt voor uw reservering. We kijken ernaar uit u met Kerst te verwelkomen.</p>
+  <p class="samen" id="samen">Bedankt voor uw reservering. We kijken ernaar uit u zaterdag 26 december om 11:00 bij de brunch te verwelkomen.</p>
 
   <div class="info">
     <p>We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.</p>
-    <p>Tijdens de diners vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
+    <p>Tijdens de brunch vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
   </div>
 
   <a class="btn" href="/">Terug naar de plattegrond</a>
@@ -43,7 +43,7 @@ a:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
   const naam=q.get('naam'), p=+q.get('p'), t=q.get('t');
   if(naam&&p&&t){
     document.getElementById('samen').textContent=
-      `Bedankt, ${naam}! U zit met ${p===1?'1 persoon':p+' personen'} aan ${t}.${q.get('m')==='1'?' U ontvangt ook een bevestiging per e-mail.':''} We kijken ernaar uit u met Kerst te verwelkomen.`;
+      `Bedankt, ${naam}! U zit met ${p===1?'1 persoon':p+' personen'} aan ${t}.${q.get('m')==='1'?' U ontvangt ook een bevestiging per e-mail.':''} We kijken ernaar uit u zaterdag 26 december om 11:00 bij de brunch te verwelkomen.`;
   }
 }
 </script>

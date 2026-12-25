@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kerst – kies je plek</title>
-<meta name="claude:search" content="Een plattegrond van twee zalen met bars en genummerde tafels voor een kerstdiner. Gasten geven aan met hoeveel personen ze komen en kiezen stoelen aan één of meer tafels, die rood kleuren; daarna reserveren ze direct en zijn die stoelen voor anderen bezet. Donkergroene kerstsfeer met rode accenten, lijkt op een stoelkeuze bij een bioscoop of een tafelreservering.">
+<title>Brunch Tweede Kerstdag – kies je plek</title>
+<meta name="claude:search" content="Een plattegrond van twee zalen met bars en genummerde tafels voor een brunch. Gasten geven aan met hoeveel personen ze komen en kiezen stoelen aan één of meer tafels, die rood kleuren; daarna reserveren ze direct en zijn die stoelen voor anderen bezet. Donkergroene kerstsfeer met rode accenten, lijkt op een stoelkeuze bij een bioscoop of een tafelreservering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +33,8 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 .key .b::before{background:#7d8a84;border-color:#7d8a84}
 </style>
 <header class="wrap">
-  <h1>Kerst 2026<br>Kies je plek</h1>
+  <h1>Brunch Tweede Kerstdag<br>Kies je plek</h1>
+  <p style="font-weight:700;color:#fff;margin:10px 0 0">Zaterdag 26 december, 11:00</p>
   <p>Tik een tafel aan en zet bij je reservering met − en + hoeveel stoelen je aan die tafel nodig hebt. Jouw stoelen kleuren rood. Ben je met meer mensen dan aan één tafel passen, tik dan nog een tafel aan.</p>
   <div class="key"><span class="v">Vrije stoel</span><span class="g">Jouw stoel</span><span class="b">Bezet</span></div>
   <p class="load" id="load" role="status">Bezetting laden…</p>
@@ -53,6 +54,8 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 .ch{fill:#fff;stroke:var(--wall);stroke-width:4;cursor:pointer}
 .ch.sel{fill:var(--red);stroke:var(--red)}
 .ch.bez{fill:#9aa7a1;stroke:#7d8a84;cursor:not-allowed}
+.ch.weg{display:none}
+.t.blok{cursor:default}.t.blok .top{fill:#e9dfc9;stroke:#b39b6b;stroke-dasharray:8 6}.t.blok text{fill:#7a6440}
 .lbl{fill:#fff;font:700 34px Fraunces,serif;text-anchor:middle}
 .sm{fill:#5b6b63;font:600 26px Figtree,sans-serif;text-anchor:middle}
 </style>
@@ -63,8 +66,8 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 </style>
 <section class="wrap" id="dicht" hidden>
   <div class="dicht">
-    <h2>Reserveren is nu gesloten</h2>
-    <p>U kunt elke dag reserveren tussen 13:00 en 17:00. Kom vanaf 13:00 terug om uw plek te kiezen.</p>
+    <h2 id="dichtkop">Reserveren is nu gesloten</h2>
+    <p id="dichttxt">Reserveren voor de brunch kan van vrijdagavond 20:00 tot zaterdag 10:00.</p>
   </div>
 </section>
 <main class="wrap layout" id="main">
@@ -137,7 +140,7 @@ const API = "/api/reserveringen";
 const T = [
  [1,33,463,120,80,4],[2,153,463,70,80,2],[3,364,495,80,120,4],[4,35,746,120,80,4],[5,155,746,70,80,2],
  [6,364,637,80,120,4],[7,364,777,80,120,4],
- [8,50,1123,120,80,4],[9,195,1125,70,76,2],[10,291,1123,120,80,4],
+ [8,40,1123,120,80,4],[9,185,1123,110,80,4],[10,320,1123,120,80,4],
  [11,839,200,120,80,4],[12,983,200,120,80,4],[13,1125,200,120,80,4],
  [14,590,442,80,120,4],[15,590,592,80,120,4],[16,592,757,73,70,2,'lr'],[17,590,883,80,120,4],
  [18,869,420,80,120,4],[19,869,562,80,120,4],
@@ -146,7 +149,7 @@ const T = [
 ];
 const cap={}, POS={}, MID={};
 let bez={};            // tafel -> Set van bezette stoelnummers (van de server)
-let geladen=false, bezig=false;
+let geladen=false, bezig=false, blok=new Set();
 for(const t of T){cap[t[0]]=t[5];bez[t[0]]=new Set()}
 const free=n=>cap[n]-bez[n].size;
 const pick=new Map(); // tafel -> aantal stoelen
@@ -240,7 +243,7 @@ function update(){
     const n=+g.dataset.n;
     g.classList.toggle('on',pick.has(n));
     g.classList.toggle('vol',!free(n));
-    g.setAttribute('aria-label',`Tafel ${n}, ${free(n)?free(n)+' van '+cap[n]+' stoelen vrij':'vol'}${pick.has(n)?', jij hebt '+stoel(pick.get(n)):''}`);
+    g.setAttribute('aria-label',blok.has(n)?'Koffie en buffet, niet te reserveren':`Tafel ${n}, ${free(n)?free(n)+' van '+cap[n]+' stoelen vrij':'vol'}${pick.has(n)?', jij hebt '+stoel(pick.get(n)):''}`);
   });
   document.querySelectorAll('.chip').forEach(b=>{
     const n=+b.dataset.n;b.disabled=!free(n);b.setAttribute('aria-pressed',pick.has(n));
@@ -262,19 +265,34 @@ async function laad(){
     const r=await fetch(API,{cache:'no-store'});
     if(!r.ok)throw 0;
     const d=await r.json();
-    zetDicht(d.open===false);
+    zetDicht(d.open===false,d.melding);
+    zetBlok(d.geblokkeerd||[]);
     zetBezet(d.bezet);
     geladen=true;$('load').textContent='';
   }catch(e){
     if(!geladen)$('load').textContent='De bezetting kon niet worden geladen. Ververs de pagina om het opnieuw te proberen.';
   }
 }
-function zetDicht(dicht){
+function zetDicht(dicht,melding){
+  if(melding)$('dichtkop').textContent=melding;
   $('dicht').hidden=!dicht;$('main').hidden=dicht;
-  document.querySelector('header p').hidden=dicht;document.querySelector('.key').hidden=dicht;
+  document.querySelectorAll('header p:not(:first-of-type)').forEach(x=>x.hidden=dicht);document.querySelector('.key').hidden=dicht;
+}
+// Tafels die niet te reserveren zijn (koffie en buffet)
+function zetBlok(lijst){
+  blok=new Set(lijst.map(Number));
+  document.querySelectorAll('.t').forEach(g=>{
+    const n=+g.dataset.n,on=blok.has(n),tx=g.querySelector('text');
+    g.classList.toggle('blok',on);
+    tx.textContent=on?'Koffie':n;
+    tx.setAttribute('font-size',on?26:(+g.querySelector('.top').getAttribute('width')<80?32:40));
+    g.tabIndex=on?-1:0;
+  });
+  document.querySelectorAll('.ch').forEach(c=>c.classList.toggle('weg',blok.has(+c.dataset.t)));
+  document.querySelectorAll('.chip').forEach(b=>b.hidden=blok.has(+b.dataset.n));
 }
 function zetBezet(b){
-  for(const t of T)bez[t[0]]=new Set((b&&b[t[0]])||[]);
+  for(const t of T)bez[t[0]]=new Set(blok.has(t[0])?POS[t[0]].keys():((b&&b[t[0]])||[]));
   // keuzes die niet meer passen inkorten
   for(const [n,k] of [...pick]){const f=free(n);f?pick.set(n,Math.min(k,f)):pick.delete(n)}
   update();
@@ -296,7 +314,7 @@ $('f').addEventListener('submit',async e=>{
       location.href='bevestiging.html?'+q;
       return;
     }else{
-      if(d.gesloten){zetDicht(true);bezig=false;return}
+      if(d.gesloten){zetDicht(true,d.melding);bezig=false;return}
       if(d.bezet)zetBezet(d.bezet);
       $('warn').textContent=(d.fout||'Er ging iets mis.')+(d.bezet?' Kies opnieuw.':'');
     }
