@@ -29,7 +29,7 @@ const KEY = "reserveringen";
 
 // Reserveren is alleen open tussen deze tijden (Nederlandse tijd). Beheer werkt altijd.
 const OPEN_VANAF = 13; // 13:00
-const OPEN_TOT = 16;   // 16:30
+const OPEN_TOT = 20;   // 20:00
 
 function isOpen() {
   const uur = Number(new Intl.DateTimeFormat("en-GB", {
