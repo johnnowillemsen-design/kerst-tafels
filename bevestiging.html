@@ -43,7 +43,7 @@ a:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
   const naam=q.get('naam'), p=+q.get('p'), t=q.get('t');
   if(naam&&p&&t){
     document.getElementById('samen').textContent=
-      `Bedankt, ${naam}! U zit met ${p===1?'1 persoon':p+' personen'} aan ${t}. We kijken ernaar uit u met Kerst te verwelkomen.`;
+      `Bedankt, ${naam}! U zit met ${p===1?'1 persoon':p+' personen'} aan ${t}.${q.get('m')==='1'?' U ontvangt ook een bevestiging per e-mail.':''} We kijken ernaar uit u met Kerst te verwelkomen.`;
   }
 }
 </script>

@@ -64,7 +64,7 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 <section class="wrap" id="dicht" hidden>
   <div class="dicht">
     <h2>Reserveren is nu gesloten</h2>
-    <p>U kunt elke dag reserveren tussen 13:00 en 19:00. Kom vanaf 13:00 terug om uw plek te kiezen.</p>
+    <p>U kunt elke dag reserveren tussen 13:00 en 17:00. Kom vanaf 13:00 terug om uw plek te kiezen.</p>
   </div>
 </section>
 <main class="wrap layout" id="main">
@@ -107,6 +107,8 @@ textarea{min-height:80px;resize:vertical}
     <form id="f" novalidate>
       <label for="naam">Naam</label>
       <input id="naam" autocomplete="name" placeholder="Voor- en achternaam">
+      <label for="mail">E-mailadres</label>
+      <input id="mail" type="email" autocomplete="email" inputmode="email" placeholder="Voor je bevestiging">
       <label for="tel">Telefoonnummer (optioneel)</label>
       <input id="tel" type="tel" autocomplete="tel">
       <label for="opm">Opmerking (optioneel)</label>
@@ -223,7 +225,7 @@ $('plan').addEventListener('click',e=>{
 $('plan').addEventListener('keydown',e=>{const g=e.target.closest('.t');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapTable(+g.dataset.n)}});
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)tapTable(+b.dataset.n)});
 $('rows').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)setSeats(+b.dataset.n,+b.dataset.d)});
-for(const id of['naam','tel','opm'])$(id).addEventListener('input',update);
+for(const id of['naam','mail','tel','opm'])$(id).addEventListener('input',update);
 
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' en '+a[a.length-1];
 const stoel=k=>k===1?'1 stoel':k+' stoelen';
@@ -248,9 +250,10 @@ function update(){
   $('rows').innerHTML=klaar()?'':rows.map(([n,k])=>`<li><span>Tafel ${n}<br><small>${free(n)} van ${cap[n]} vrij</small></span>
     <span class="step"><button type="button" class="sq" data-n="${n}" data-d="-1" aria-label="Stoel minder aan tafel ${n}">−</button><b>${k}</b><button type="button" class="sq" data-n="${n}" data-d="1" aria-label="Stoel meer aan tafel ${n}">+</button></span></li>`).join('')
     +(rows.length?`<li><span>Totaal</span><b>${total()} ${total()===1?'persoon':'personen'}</b></li>`:'');
-  const t=total(),naam=$('naam').value.trim();
-  if(!bezig)$('warn').textContent=t&&!naam?'Vul je naam in.':'';
-  $('go').setAttribute('aria-disabled',!(t>0&&naam&&!bezig));
+  const t=total(),naam=$('naam').value.trim(),mail=$('mail').value.trim();
+  const mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail);
+  if(!bezig)$('warn').textContent=!t?'':!naam?'Vul je naam in.':!mail?'Vul je e-mailadres in, dan sturen we je een bevestiging.':!mailOk?'Dit e-mailadres klopt nog niet.':'';
+  $('go').setAttribute('aria-disabled',!(t>0&&naam&&mailOk&&!bezig));
 }
 
 // Bezetting ophalen bij de server
@@ -286,10 +289,10 @@ $('f').addEventListener('submit',async e=>{
   bezig=true;$('go').textContent='Bezig met reserveren…';update();
   try{
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({naam:$('naam').value,tel:$('tel').value,opm:$('opm').value,stoelen})});
+      body:JSON.stringify({naam:$('naam').value,mail:$('mail').value,tel:$('tel').value,opm:$('opm').value,stoelen})});
     const d=await r.json().catch(()=>({}));
     if(r.ok&&d.ok){
-      const q=new URLSearchParams({naam:$('naam').value.trim(),p:String(total()),t:list(gekozen)});
+      const q=new URLSearchParams({naam:$('naam').value.trim(),p:String(total()),t:list(gekozen),m:d.mail?'1':'0'});
       location.href='bevestiging.html?'+q;
       return;
     }else{
@@ -304,7 +307,7 @@ $('f').addEventListener('submit',async e=>{
 });
 
 $('nog').addEventListener('click',()=>{
-  for(const id of['naam','tel','opm'])$(id).value='';
+  for(const id of['naam','mail','tel','opm'])$(id).value='';
   $('f').hidden=false;$('chips').hidden=false;$('klaar').hidden=true;update();
 });
 
