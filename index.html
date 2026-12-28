@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brunch Tweede Kerstdag – kies je plek</title>
-<meta name="claude:search" content="Een plattegrond van twee zalen met bars en genummerde tafels voor een brunch. Gasten geven aan met hoeveel personen ze komen en kiezen stoelen aan één of meer tafels, die rood kleuren; daarna reserveren ze direct en zijn die stoelen voor anderen bezet. Donkergroene kerstsfeer met rode accenten, lijkt op een stoelkeuze bij een bioscoop of een tafelreservering.">
+<title>Pizza avond – kies je plek</title>
+<meta name="claude:search" content="Een plattegrond van twee zalen met bars en genummerde tafels voor een etentje of feest. Gasten geven aan met hoeveel personen ze komen en kiezen stoelen aan één of meer tafels, die rood kleuren; daarna reserveren ze direct en zijn die stoelen voor anderen bezet. Donkergroene kerstsfeer met rode accenten, lijkt op een stoelkeuze bij een bioscoop of een tafelreservering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -33,8 +33,8 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 .key .b::before{background:#7d8a84;border-color:#7d8a84}
 </style>
 <header class="wrap">
-  <h1>Brunch Tweede Kerstdag<br>Kies je plek</h1>
-  <p style="font-weight:700;color:#fff;margin:10px 0 0">Zaterdag 26 december, 11:00</p>
+  <h1><span id="evnaam">Pizza avond</span><br>Kies je plek</h1>
+  <p style="font-weight:700;color:#fff;margin:10px 0 0" id="evwanneer">Maandag 28 december, inloop 17:00</p>
   <p>Tik een tafel aan en zet bij je reservering met − en + hoeveel stoelen je aan die tafel nodig hebt. Jouw stoelen kleuren rood. Ben je met meer mensen dan aan één tafel passen, tik dan nog een tafel aan.</p>
   <div class="key"><span class="v">Vrije stoel</span><span class="g">Jouw stoel</span><span class="b">Bezet</span></div>
   <p class="load" id="load" role="status">Bezetting laden…</p>
@@ -67,7 +67,7 @@ header p{margin:8px 0 0;color:var(--soft);max-width:62ch}
 <section class="wrap" id="dicht" hidden>
   <div class="dicht">
     <h2 id="dichtkop">Reserveren is nu gesloten</h2>
-    <p id="dichttxt">Reserveren voor de brunch kan van vrijdagavond 20:00 tot zaterdag 10:00.</p>
+    <p id="dichttxt">Vragen? Bel of app <span style="white-space:nowrap">06 38 07 46 07</span>.</p>
   </div>
 </section>
 <main class="wrap layout" id="main">
@@ -138,18 +138,18 @@ const API = "/api/reserveringen";
 // [nummer, x, y, breedte, hoogte, stoelen, 'lr' = stoelen links/rechts bij een 2-tafel]
 // Let op: wijzig je hier het aantal stoelen, pas dan ook CAP aan in netlify/functions/reserveringen.mjs
 const T = [
- [1,33,463,120,80,4],[2,153,463,70,80,2],[3,364,495,80,120,4],[4,35,746,120,80,4],[5,155,746,70,80,2],
- [6,364,637,80,120,4],[7,364,777,80,120,4],
- [8,40,1123,120,80,4],[9,185,1123,110,80,4],[10,320,1123,120,80,4],
- [11,839,200,120,80,4],[12,983,200,120,80,4],[13,1125,200,120,80,4],
- [14,590,442,80,120,4],[15,590,592,80,120,4],[16,592,757,73,70,2,'lr'],[17,590,883,80,120,4],
- [18,869,420,80,120,4],[19,869,562,80,120,4],
- [20,804,834,120,80,4],[21,976,834,120,80,4],[22,1140,834,120,80,4],
- [23,764,1136,120,80,4],[24,935,1136,120,80,4],[25,1105,1136,120,80,4]
+ [1,86,495,80,120,4],[2,364,495,80,120,4],
+ [3,86,637,80,120,4],[4,364,637,80,120,4],
+ [5,40,1123,120,80,4],[6,185,1123,110,80,4],[7,320,1123,120,80,4],
+ [8,839,200,120,80,4],[9,983,200,120,80,4],[10,1125,200,120,80,4],
+ [11,590,510,80,120,4],[12,590,660,80,120,4],[13,590,810,80,120,4],
+ [14,869,420,80,120,4],[15,869,562,80,120,4],
+ [16,804,834,120,80,4],[17,976,834,120,80,4],[18,1140,834,120,80,4],
+ [19,764,1136,120,80,4],[20,935,1136,120,80,4],[21,1105,1136,120,80,4]
 ];
 const cap={}, POS={}, MID={};
 let bez={};            // tafel -> Set van bezette stoelnummers (van de server)
-let geladen=false, bezig=false, blok=new Set();
+let geladen=false, bezig=false, blok=new Set(), ev={naam:"",wanneer:""};
 for(const t of T){cap[t[0]]=t[5];bez[t[0]]=new Set()}
 const free=n=>cap[n]-bez[n].size;
 const pick=new Map(); // tafel -> aantal stoelen
@@ -265,6 +265,8 @@ async function laad(){
     const r=await fetch(API,{cache:'no-store'});
     if(!r.ok)throw 0;
     const d=await r.json();
+    if(d.naam){$('evnaam').textContent=d.naam;document.title=d.naam+' – kies je plek';ev.naam=d.naam}
+    if(d.wanneer){$('evwanneer').textContent=d.wanneer[0].toUpperCase()+d.wanneer.slice(1);ev.wanneer=d.wanneer}
     zetDicht(d.open===false,d.melding);
     zetBlok(d.geblokkeerd||[]);
     zetBezet(d.bezet);
@@ -310,7 +312,7 @@ $('f').addEventListener('submit',async e=>{
       body:JSON.stringify({naam:$('naam').value,mail:$('mail').value,tel:$('tel').value,opm:$('opm').value,stoelen})});
     const d=await r.json().catch(()=>({}));
     if(r.ok&&d.ok){
-      const q=new URLSearchParams({naam:$('naam').value.trim(),p:String(total()),t:list(gekozen),m:d.mail?'1':'0'});
+      const q=new URLSearchParams({naam:$('naam').value.trim(),p:String(total()),t:list(gekozen),m:d.mail?'1':'0',e:ev.naam,w:ev.wanneer});
       location.href='bevestiging.html?'+q;
       return;
     }else{

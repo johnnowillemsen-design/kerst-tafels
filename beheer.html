@@ -34,7 +34,7 @@ th{background:#ebe6da;font-size:14px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1 id="kop">Reserveringen brunch</h1></div></header>
+<header><div class="wrap"><h1 id="kop">Reserveringen Pizza avond</h1></div></header>
 <main class="wrap">
   <form id="login">
     <label for="pin" style="display:block;font-weight:600;margin-bottom:6px">Pincode</label>
@@ -45,7 +45,8 @@ th{background:#ebe6da;font-size:14px}
 
   <section id="app" hidden>
     <div class="bar" role="group" aria-label="Kies lijst">
-      <button type="button" class="btn" id="l-brunch" aria-pressed="true">Brunch 26 december</button>
+      <button type="button" class="btn" id="l-huidig" aria-pressed="true">Pizza avond 28 december</button>
+      <button type="button" class="btn l" id="l-brunch" aria-pressed="false">Brunch 26 december</button>
       <button type="button" class="btn l" id="l-diner" aria-pressed="false">Kerstdiner</button>
     </div>
     <div class="stats" id="stats"></div>
@@ -66,10 +67,10 @@ th{background:#ebe6da;font-size:14px}
 {
 const API="/api/reserveringen";
 // Stoelen per tafel, gelijk aan index.html
-const CAP={1:4,2:2,3:4,4:4,5:2,6:4,7:4,8:4,9:4,10:4,11:4,12:4,13:4,14:4,15:4,16:2,17:4,18:4,19:4,20:4,21:4,22:4,23:4,24:4,25:4};
+const CAP={1:4,2:4,3:4,4:4,5:4,6:4,7:4,8:4,9:4,10:4,11:4,12:4,13:4,14:4,15:4,16:4,17:4,18:4,19:4,20:4,21:4};
 const TOTAAL=Object.values(CAP).reduce((a,b)=>a+b,0);
 const $=id=>document.getElementById(id);
-let pin='', lijst=[], opTafel=false, welke='brunch';
+let pin='', lijst=[], opTafel=false, welke='huidig';
 try{pin=sessionStorage.getItem('kpin')||''}catch(e){}
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -104,10 +105,10 @@ function toon(){
 
 $('login').addEventListener('submit',e=>{e.preventDefault();pin=$('pin').value.trim();$('lfout').textContent='';if(pin)laad()});
 $('ververs').addEventListener('click',laad);
-for(const w of ['brunch','diner'])$('l-'+w).addEventListener('click',()=>{
+for(const w of ['huidig','brunch','diner'])$('l-'+w).addEventListener('click',()=>{
   welke=w;
-  for(const v of ['brunch','diner']){const b=$('l-'+v);b.setAttribute('aria-pressed',v===w);b.classList.toggle('l',v!==w)}
-  $('kop').textContent=w==='brunch'?'Reserveringen brunch':'Reserveringen kerstdiner';
+  for(const v of ['huidig','brunch','diner']){const b=$('l-'+v);b.setAttribute('aria-pressed',v===w);b.classList.toggle('l',v!==w)}
+  $('kop').textContent='Reserveringen '+$('l-'+w).textContent;
   laad();
 });
 $('print').addEventListener('click',()=>window.print());
