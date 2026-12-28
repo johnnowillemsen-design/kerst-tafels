@@ -20,28 +20,26 @@ import nodemailer from "nodemailer";
 
 // Aantal stoelen per tafel. Moet overeenkomen met de plattegrond in index.html.
 const CAP = {
-  1: 4, 2: 2, 3: 4, 4: 4, 5: 2, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4,
-  11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 2, 17: 4, 18: 4, 19: 4,
-  20: 4, 21: 4, 22: 4, 23: 4, 24: 4, 25: 4,
+  1: 4, 2: 4, 3: 4, 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4, 11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4,
 };
 
 
 // ===== Instellingen voor het huidige evenement =====
 const EVENT = {
-  key: "brunch-2026-12-26",                  // aparte lijst per evenement
-  naam: "Brunch Tweede Kerstdag",
-  wanneer: "zaterdag 26 december om 11:00",
-  open: new Date("2026-12-25T21:00:00+01:00"), // reserveren opent
-  dicht: new Date("2026-12-26T10:00:00+01:00"), // reserveren sluit
-  geblokkeerd: [11, 12, 13],                 // tafels niet te reserveren (koffie en buffet)
+  key: "pizza-2026-12-28",                   // aparte lijst per evenement
+  naam: "Pizza avond",
+  wanneer: "maandag 28 december, inloop 17:00",
+  open: new Date("2026-12-28T00:00:00+01:00"), // reserveren opent
+  dicht: new Date("2026-12-28T16:00:00+01:00"), // reserveren sluit
+  geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [8, 9, 10]
 };
 // Lijsten die de beheerpagina kan tonen
-const LIJSTEN = { brunch: EVENT.key, diner: "reserveringen" };
+const LIJSTEN = { huidig: EVENT.key, brunch: "brunch-2026-12-26", diner: "reserveringen" };
 
 function status() {
   const nu = new Date();
-  if (nu < EVENT.open) return { open: false, melding: "Reserveren voor de brunch opent vanavond om 21:00." };
-  if (nu >= EVENT.dicht) return { open: false, melding: "Reserveren voor de brunch is gesloten." };
+  if (nu < EVENT.open) return { open: false, melding: `Reserveren voor de ${EVENT.naam} is nog niet geopend.` };
+  if (nu >= EVENT.dicht) return { open: false, melding: `Reserveren voor de ${EVENT.naam} is gesloten.` };
   return { open: true };
 }
 
@@ -120,24 +118,24 @@ async function stuurMail(r) {
   const tekstMail = [
     `Beste ${r.naam},`,
     "",
-    `Uw tafel is geboekt voor de brunch op Tweede Kerstdag, ${EVENT.wanneer}. U zit met ${pers} aan ${plek}.`,
+    `Uw tafel is geboekt voor de ${EVENT.naam}, ${EVENT.wanneer}. U zit met ${pers} aan ${plek}.`,
     "",
     "We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.",
     "",
-    "Tijdens de brunch vragen we u vriendelijk om uw huisdieren in de camper te laten.",
+    "Tijdens het eten vragen we u vriendelijk om uw huisdieren in de camper te laten.",
     "",
     "Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.",
     "",
-    "We kijken ernaar uit u bij de brunch te verwelkomen!",
+    `We kijken ernaar uit u bij de ${EVENT.naam} te verwelkomen!`,
   ].join("\n");
   const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#1b2b25;max-width:560px">
 <div style="background:#123f31;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;font-size:24px;font-weight:bold">Uw tafel is geboekt!</div>
 <div style="background:#ffffff;border:1px solid #e3e0d8;border-top:0;padding:20px 24px;border-radius:0 0 12px 12px">
 <p>Beste ${esc(r.naam)},</p>
-<p>U bent van harte welkom bij de brunch op Tweede Kerstdag, <b>${esc(EVENT.wanneer)}</b>.<br>U zit met <b>${esc(pers)}</b> aan <b>${esc(plek)}</b>.</p>
-<p style="background:#f6f1e7;padding:12px 14px;border-radius:8px">We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.<br><br>Tijdens de brunch vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
+<p>U bent van harte welkom bij de ${esc(EVENT.naam)}, <b>${esc(EVENT.wanneer)}</b>.<br>U zit met <b>${esc(pers)}</b> aan <b>${esc(plek)}</b>.</p>
+<p style="background:#f6f1e7;padding:12px 14px;border-radius:8px">We doen ons best om iedereen op de gekozen plek te laten zitten. Het kan altijd voorkomen dat er nog een kleine wijziging in de tafelindeling plaatsvindt. Dan laten we u dat op tijd weten.<br><br>Tijdens het eten vragen we u vriendelijk om uw huisdieren in de camper te laten.</p>
 <p>Iets wijzigen of afzeggen? Bel of app 06 38 07 46 07.</p>
-<p>We kijken ernaar uit u bij de brunch te verwelkomen!</p>
+<p>We kijken ernaar uit u bij de ${esc(EVENT.naam)} te verwelkomen!</p>
 </div></div>`;
   const van = `"Reserveringen ${EVENT.naam}" <${SMTP_USER}>`;
   let gelukt = false;
@@ -148,7 +146,7 @@ async function stuurMail(r) {
   try {
     await transport.sendMail({
       from: van, to: MAIL_KOPIE || SMTP_USER, replyTo: r.mail,
-      subject: `Nieuwe reservering brunch: ${r.naam} (${pers})`,
+      subject: `Nieuwe reservering ${EVENT.naam}: ${r.naam} (${pers})`,
       text: `${r.naam} heeft gereserveerd: ${pers} aan ${plek}.\nE-mail: ${r.mail}\nTelefoon: ${r.tel || "-"}\nOpmerking: ${r.opm || "-"}${gelukt ? "" : "\n\nLet op: de bevestiging aan de gast kon niet worden verstuurd."}`,
     });
   } catch (e) { console.error("Kopie aan eigenaar mislukt:", e.message); }
@@ -176,7 +174,7 @@ export default async (req) => {
       if (!pinOk(pin)) return json({ fout: "Onjuiste pincode." }, 401);
       return json({ lijst });
     }
-    return json({ bezet: bezet(lijst), geblokkeerd: EVENT.geblokkeerd, ...status() });
+    return json({ bezet: bezet(lijst), geblokkeerd: EVENT.geblokkeerd, naam: EVENT.naam, wanneer: EVENT.wanneer, ...status() });
   }
 
   if (req.method === "POST") {
