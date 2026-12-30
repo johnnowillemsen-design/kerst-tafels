@@ -20,21 +20,21 @@ import nodemailer from "nodemailer";
 
 // Aantal stoelen per tafel. Moet overeenkomen met de plattegrond in index.html.
 const CAP = {
-  1: 4, 2: 4, 3: 4, 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4, 11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4,
+  1: 4, 2: 2, 3: 4, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 2, 10: 4, 11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 2, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 22: 4, 23: 4, 24: 4, 25: 4,
 };
 
 
 // ===== Instellingen voor het huidige evenement =====
 const EVENT = {
-  key: "pizza-2026-12-28",                   // aparte lijst per evenement
-  naam: "Pizza avond",
-  wanneer: "maandag 28 december, inloop 17:00",
-  open: new Date("2026-12-28T00:00:00+01:00"), // reserveren opent
-  dicht: new Date("2026-12-28T16:00:00+01:00"), // reserveren sluit
-  geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [8, 9, 10]
+  key: "burger-2026-12-30",                  // aparte lijst per evenement
+  naam: "Hamburger en spareribs avond",
+  wanneer: "woensdag 30 december, inloop 17:00",
+  open: new Date("2026-12-30T00:00:00+01:00"), // reserveren opent
+  dicht: new Date("2026-12-30T16:00:00+01:00"), // reserveren sluit
+  geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [11, 12, 13]
 };
 // Lijsten die de beheerpagina kan tonen
-const LIJSTEN = { huidig: EVENT.key, brunch: "brunch-2026-12-26", diner: "reserveringen" };
+const LIJSTEN = { huidig: EVENT.key, pizza: "pizza-2026-12-28", brunch: "brunch-2026-12-26", diner: "reserveringen" };
 
 function status() {
   const nu = new Date();
