@@ -29,7 +29,7 @@ const EVENT = {
   key: "burger-2026-12-30",                  // aparte lijst per evenement
   naam: "Hamburger en spareribs avond",
   wanneer: "woensdag 30 december, inloop 17:00",
-  open: new Date("2026-12-30T00:00:00+01:00"), // reserveren opent
+  open: new Date("2026-12-30T13:00:00+01:00"), // reserveren opent
   dicht: new Date("2026-12-30T16:00:00+01:00"), // reserveren sluit
   geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [11, 12, 13]
 };
