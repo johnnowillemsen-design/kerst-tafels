@@ -29,8 +29,29 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e3e0d8;vertical
 th{background:#ebe6da;font-size:14px}
 .fout{color:var(--red);font-weight:600}
 :focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:0;margin:0 0 16px;border-bottom:3px solid var(--bg)}
+.tab{min-height:44px;padding:0 20px;border:0;border-radius:10px 10px 0 0;background:#e3ded2;color:var(--bg);font-weight:700;cursor:pointer;margin-right:4px}
+.tab[aria-selected=true]{background:var(--bg);color:#fff}
+.planbox{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.planbox{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}}
+.plan{background:#fff;border-radius:12px;padding:8px}
+.plan svg{display:block;width:100%;height:auto}
+.plan .top{fill:#fff;stroke:#123f31;stroke-width:5}
+.plan .t{cursor:pointer}.plan .t.sel .top{stroke:#d6243a;stroke-width:9}
+.plan .t text{fill:#123f31;font-family:Figtree,sans-serif;font-weight:700;text-anchor:middle;pointer-events:none}
+.plan .nm{font-weight:600!important;fill:#3d4a44!important}
+.plan .ch{stroke:#123f31;stroke-width:4}
+.plan .lbl{fill:#fff;font:700 34px Fraunces,serif;text-anchor:middle}
+.plan .sm{fill:#5b6b63;font:600 26px Figtree,sans-serif;text-anchor:middle}
+.detail,.legenda{background:#fff;border-radius:12px;padding:16px}
+.detail h2,.legenda h2{font:700 22px Fraunces,serif;margin:0 0 8px;color:var(--bg)}
+.legenda ul{list-style:none;margin:0;padding:0}
+.legenda li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #eee}
+.dot{flex:none;width:16px;height:16px;border-radius:50%;margin-top:4px;border:1px solid #0003}
+.let{background:#fff3cd;border-radius:8px;padding:8px 12px;margin:0 0 12px}
 @media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid #e3e0d8}td{border:0;padding:3px 12px}td::before{content:attr(data-l);display:inline-block;width:7em;font-weight:600;color:#5b6b63}}
-@media print{.bar,.del,#login{display:none!important}header{background:none;color:#000;padding:0 0 10px}body{background:#fff}}
+@media print{.bar,.del,#login,.tabs,.detail{display:none!important}header{background:none;color:#000;padding:0 0 10px}body{background:#fff}}
 </style>
 </head>
 <body>
@@ -51,6 +72,10 @@ th{background:#ebe6da;font-size:14px}
       <button type="button" class="btn l" id="l-diner" aria-pressed="false">Kerstdiner</button>
     </div>
     <div class="stats" id="stats"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" id="tab-lijst" aria-selected="true">Lijst</button>
+      <button type="button" class="tab" role="tab" id="tab-plan" aria-selected="false">Plattegrond</button>
+    </div>
     <div class="bar">
       <button type="button" class="btn" id="ververs">Verversen</button>
       <button type="button" class="btn l" id="csv">Download als Excel (CSV)</button>
@@ -58,7 +83,17 @@ th{background:#ebe6da;font-size:14px}
       <button type="button" class="btn l" id="sort">Sorteer op tafel</button>
     </div>
     <p class="fout" id="afout" role="status"></p>
-    <table>
+    <section id="planview" hidden>
+      <p class="let" id="oud" hidden>Let op: deze lijst is van een eerder evenement en kan een andere tafelindeling hebben gehad.</p>
+      <div class="planbox">
+        <div class="plan"><svg id="plan" viewBox="0 0 1290 1400" role="img" aria-label="Plattegrond met reserveringen"></svg></div>
+        <div>
+          <div class="detail" id="detail"><h2>Tik op een tafel</h2><p style="margin:0">Dan zie je hier wie er zit.</p></div>
+          <div class="legenda" style="margin-top:16px"><h2>Gezelschappen</h2><ul id="leg"></ul></div>
+        </div>
+      </div>
+    </section>
+    <table id="lijstview">
       <thead><tr><th>Naam</th><th>Pers.</th><th>Tafels</th><th>E-mail</th><th>Telefoon</th><th>Opmerking</th><th>Geboekt</th><th></th></tr></thead>
       <tbody id="rij"></tbody>
     </table>
@@ -70,6 +105,38 @@ const API="/api/reserveringen";
 // Stoelen per tafel, gelijk aan index.html
 const CAP={1:4,2:2,3:4,4:2,5:4,6:4,7:4,8:4,9:2,10:4,11:4,12:4,13:4,14:4,15:4,16:2,17:4,18:4,19:4,20:4,21:4,22:4,23:4,24:4,25:4};
 const TOTAAL=Object.values(CAP).reduce((a,b)=>a+b,0);
+// Plattegrond (gelijk aan index.html)
+const T = [
+ [1,33,463,120,80,4],[2,153,463,70,80,2],
+ [3,35,746,120,80,4],[4,155,746,70,80,2],
+ [5,364,495,80,120,4],[6,364,637,80,120,4],[7,364,777,80,120,4],
+ [8,50,1123,120,80,4],[9,195,1125,70,76,2],[10,291,1123,120,80,4],
+ [11,839,200,120,80,4],[12,983,200,120,80,4],[13,1125,200,120,80,4],
+ [14,590,442,80,120,4],[15,590,592,80,120,4],[16,592,757,73,70,2,'lr'],[17,590,883,80,120,4],
+ [18,869,420,80,120,4],[19,869,562,80,120,4],
+ [20,804,834,120,80,4],[21,976,834,120,80,4],[22,1140,834,120,80,4],
+ [23,764,1136,120,80,4],[24,935,1136,120,80,4],[25,1105,1136,120,80,4]
+];
+const floor=`
+ <rect x="20" y="80" width="490" height="1250" fill="#fff" stroke="#123f31" stroke-width="8"/>
+ <rect x="510" y="30" width="760" height="1300" fill="#fff" stroke="#123f31" stroke-width="8"/>
+ <rect x="503" y="400" width="14" height="80" fill="#fff"/>
+ <rect x="503" y="960" width="14" height="80" fill="#fff"/>
+ <rect x="635" y="1322" width="90" height="16" fill="#fff"/>
+ <path d="M1270 415 A45 45 0 0 0 1270 500" fill="none" stroke="#123f31" stroke-width="6"/>
+ <rect x="24" y="84" width="482" height="76" fill="#123f31"/><text x="265" y="134" class="lbl">Pizza oven bar</text>
+ <rect x="730" y="34" width="280" height="62" fill="#123f31"/><text x="870" y="77" class="lbl">Drank bar</text>
+ <text x="265" y="1300" class="sm">Zaal 1</text><text x="1180" y="1300" class="sm">Zaal 2</text>
+ <text x="680" y="1378" class="sm">Ingang</text>`;
+const KLEUR=['#e63946','#2a9d8f','#f4a261','#457b9d','#9b5de5','#e9c46a','#06d6a0','#f15bb5','#8d6e63','#00b4d8','#90be6d','#ff7b00','#6d597a','#43aa8b','#b5179e','#577590'];
+const POS={};
+for(const [n,x,y,w,h,c,lr] of T){
+  const o=32,p=[];
+  if(c===2){lr?p.push([x-o,y+h/2],[x+w+o,y+h/2]):p.push([x+w/2,y-o],[x+w/2,y+h+o]);}
+  else{const k=c/2;for(let j=0;j<k;j++){const f=(j+.5)/k;w>=h?p.push([x+w*f,y-o],[x+w*f,y+h+o]):p.push([x-o,y+h*f],[x+w+o,y+h*f]);}}
+  POS[n]=p;
+}
+let gekozenTafel=null;
 const $=id=>document.getElementById(id);
 let pin='', lijst=[], opTafel=false, welke='huidig';
 try{pin=sessionStorage.getItem('kpin')||''}catch(e){}
@@ -91,7 +158,37 @@ async function laad(){
   }catch(e){$('afout').textContent='Laden lukte niet. Probeer Verversen.'}
 }
 
+function wie(){ // per tafel: lijst van [reservering, aantal stoelen]; per stoel: index van reservering
+  const perTafel={},stoel={};
+  lijst.forEach((r,ri)=>{for(const [t,s] of Object.entries(r.stoelen)){(perTafel[t]=perTafel[t]||[]).push([r,s.length,ri]);for(const i of s)stoel[t+'-'+i]=ri}});
+  return {perTafel,stoel};
+}
+const kort=(t,max)=>t.length>max?t.slice(0,max-1)+'…':t;
+function tekenPlan(){
+  const {perTafel,stoel}=wie();
+  $('oud').hidden=welke==='huidig';
+  $('plan').innerHTML=floor.replace(/class="lbl"/g,'class="lbl"')+T.map(([n,x,y,w,h,c])=>{
+    const namen=(perTafel[n]||[]).map(([r])=>r.naam);
+    const max=w>=110?12:7;
+    const regels=namen.slice(0,2).map((nm,i)=>`<text class="nm" x="${x+w/2}" y="${y+h/2+20+i*20}" font-size="17">${esc(kort(nm,max))}</text>`).join('')+(namen.length>2?`<text class="nm" x="${x+w/2}" y="${y+h/2+60}" font-size="17">+${namen.length-2}</text>`:'');
+    const ty=namen.length?y+h/2-(h>90?18:8):y+h/2+14;
+    return `<g class="t${gekozenTafel===n?' sel':''}" data-n="${n}" tabindex="0" role="button" aria-label="Tafel ${n}">
+      <rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
+      <text x="${x+w/2}" y="${ty}" font-size="${namen.length?28:40}">${n}</text>${h>90||w>=110?regels:''}</g>`+
+      POS[n].map((q,i)=>{const ri=stoel[n+'-'+i];return `<circle class="ch" cx="${q[0]}" cy="${q[1]}" r="22" fill="${ri===undefined?'#fff':KLEUR[ri%KLEUR.length]}"/>`}).join('');
+  }).join('');
+  $('leg').innerHTML=lijst.length?lijst.map((r,ri)=>`<li><span class="dot" style="background:${KLEUR[ri%KLEUR.length]}"></span><span><b>${esc(r.naam)}</b> – ${r.personen} pers.<br><small>${esc(tafels(r))}</small></span></li>`).join(''):'<li>Nog geen reserveringen.</li>';
+  toonDetail();
+}
+function toonDetail(){
+  if(gekozenTafel===null)return;
+  const n=gekozenTafel,{perTafel}=wie(),rij=perTafel[n]||[];
+  const bezet=rij.reduce((a,x)=>a+x[1],0);
+  $('detail').innerHTML=`<h2>Tafel ${n}</h2><p style="margin:0 0 8px">${bezet} van ${CAP[n]} stoelen bezet</p>`+
+    (rij.length?'<ul style="margin:0;padding-left:0;list-style:none">'+rij.map(([r,k,ri])=>`<li style="display:flex;gap:10px;padding:6px 0;border-top:1px solid #eee"><span class="dot" style="background:${KLEUR[ri%KLEUR.length]}"></span><span><b>${esc(r.naam)}</b> – ${k} ${k===1?'stoel':'stoelen'} hier${r.personen>k?` (${r.personen} pers. totaal: ${esc(tafels(r))})`:''}${r.tel?`<br><a href="tel:${esc(r.tel)}">${esc(r.tel)}</a>`:''}${r.opm?`<br><small>${esc(r.opm)}</small>`:''}</span></li>`).join('')+'</ul>':'<p style="margin:0">Nog niemand.</p>');
+}
 function toon(){
+  if(!$('planview').hidden)tekenPlan();
   const pers=lijst.reduce((a,r)=>a+r.personen,0);
   const vol=Object.keys(CAP).filter(t=>lijst.reduce((a,r)=>a+(r.stoelen[t]?.length||0),0)>=CAP[t]).length;
   $('stats').innerHTML=`<span><b>${lijst.length}</b>reserveringen</span><span><b>${pers}</b>personen</span><span><b>${TOTAAL-pers}</b>stoelen nog vrij van ${TOTAAL}</span><span><b>${vol}</b>tafels vol</span>`;
@@ -106,10 +203,21 @@ function toon(){
 
 $('login').addEventListener('submit',e=>{e.preventDefault();pin=$('pin').value.trim();$('lfout').textContent='';if(pin)laad()});
 $('ververs').addEventListener('click',laad);
+function kiesTab(plan){
+  $('tab-lijst').setAttribute('aria-selected',!plan);$('tab-plan').setAttribute('aria-selected',plan);
+  $('planview').hidden=!plan;$('lijstview').hidden=plan;$('sort').hidden=plan;
+  if(plan)tekenPlan();
+}
+$('tab-lijst').addEventListener('click',()=>kiesTab(false));
+$('tab-plan').addEventListener('click',()=>kiesTab(true));
+const kiesTafel=e=>{const g=e.target.closest('.t');if(!g)return;gekozenTafel=+g.dataset.n;tekenPlan();};
+$('plan').addEventListener('click',kiesTafel);
+$('plan').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();kiesTafel(e)}});
 for(const w of ['huidig','pizza','brunch','diner'])$('l-'+w).addEventListener('click',()=>{
   welke=w;
   for(const v of ['huidig','pizza','brunch','diner']){const b=$('l-'+v);b.setAttribute('aria-pressed',v===w);b.classList.toggle('l',v!==w)}
-  $('kop').textContent='Reserveringen '+$('l-'+w).textContent;
+  $('kop').textContent='Reserveringen '+$('l-'+w).textContent;gekozenTafel=null;
+  $('detail').innerHTML='<h2>Tik op een tafel</h2><p style="margin:0">Dan zie je hier wie er zit.</p>';
   laad();
 });
 $('print').addEventListener('click',()=>window.print());
