@@ -27,19 +27,19 @@ const CAP = {
 
 // ===== Instellingen voor het huidige evenement =====
 const EVENT = {
-  key: "burger-2026-12-30",                  // aparte lijst per evenement
-  naam: "Hamburger en spareribs avond",
-  wanneer: "woensdag 30 december, inloop 17:00",
-  open: new Date("2026-12-30T00:00:00+01:00"), // reserveren opent
-  dicht: new Date("2026-12-30T16:00:00+01:00"), // reserveren sluit
+  key: "bbq-2026-12-31",                     // aparte lijst per evenement
+  naam: "Oud en nieuw barbecue",
+  wanneer: "donderdag 31 december (oudjaarsdag)",
+  open: new Date("2026-12-31T13:00:00+01:00"), // reserveren opent voor gasten (beheer kan altijd boeken)
+  dicht: new Date("2026-12-31T16:00:00+01:00"), // reserveren sluit voor gasten
   geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [11, 12, 13]
 };
 // Lijsten die de beheerpagina kan tonen
-const LIJSTEN = { huidig: EVENT.key, pizza: "pizza-2026-12-28", brunch: "brunch-2026-12-26", diner: "reserveringen" };
+const LIJSTEN = { huidig: EVENT.key, burger: "burger-2026-12-30", pizza: "pizza-2026-12-28", brunch: "brunch-2026-12-26", diner: "reserveringen" };
 
 function status() {
   const nu = new Date();
-  if (nu < EVENT.open) return { open: false, melding: `Reserveren voor de ${EVENT.naam} is nog niet geopend.` };
+  if (nu < EVENT.open) return { open: false, melding: `Reserveren voor de ${EVENT.naam} opent op oudjaarsdag om 13:00.` };
   if (nu >= EVENT.dicht) return { open: false, melding: `Reserveren voor de ${EVENT.naam} is gesloten.` };
   return { open: true };
 }
