@@ -49,6 +49,12 @@ th{background:#ebe6da;font-size:14px}
 .legenda ul{list-style:none;margin:0;padding:0}
 .legenda li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #eee}
 .dot{flex:none;width:16px;height:16px;border-radius:50%;margin-top:4px;border:1px solid #0003}
+.boek label{display:block;font-weight:600;margin:10px 0 4px}
+.boek input{width:100%}
+.boek ul{list-style:none;margin:8px 0;padding:0}
+.boek li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #eee}
+.sq{width:44px;height:44px;border-radius:10px;border:2px solid var(--bg);background:#fff;color:var(--bg);font-size:22px;font-weight:700;cursor:pointer}
+.stap{display:flex;align-items:center;gap:8px}.stap b{min-width:1.6em;text-align:center;font-size:20px}
 .let{background:#fff3cd;border-radius:8px;padding:8px 12px;margin:0 0 12px}
 @media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid #e3e0d8}td{border:0;padding:3px 12px}td::before{content:attr(data-l);display:inline-block;width:7em;font-weight:600;color:#5b6b63}}
 @media print{.bar,.del,#login,.tabs,.detail{display:none!important}header{background:none;color:#000;padding:0 0 10px}body{background:#fff}}
@@ -78,6 +84,7 @@ th{background:#ebe6da;font-size:14px}
     </div>
     <div class="bar">
       <button type="button" class="btn" id="ververs">Verversen</button>
+      <button type="button" class="btn" id="nieuw2">+ Nieuwe boeking</button>
       <button type="button" class="btn l" id="csv">Download als Excel (CSV)</button>
       <button type="button" class="btn l" id="print">Afdrukken</button>
       <button type="button" class="btn l" id="sort">Sorteer op tafel</button>
@@ -88,6 +95,23 @@ th{background:#ebe6da;font-size:14px}
       <div class="planbox">
         <div class="plan"><svg id="plan" viewBox="0 0 1290 1400" role="img" aria-label="Plattegrond met reserveringen"></svg></div>
         <div>
+          <div class="detail boek" id="boekkaart" style="margin-bottom:16px">
+            <button type="button" class="btn" id="nieuw" style="width:100%">+ Nieuwe boeking maken</button>
+            <div id="boekform" hidden>
+              <h2>Nieuwe boeking</h2>
+              <p style="margin:0">Tik op de plattegrond de tafels aan en zet met − en + het aantal stoelen goed.</p>
+              <ul id="boekrows"></ul>
+              <label for="b-naam">Naam</label><input id="b-naam" autocomplete="off">
+              <label for="b-tel">Telefoon (optioneel)</label><input id="b-tel" type="tel" autocomplete="off">
+              <label for="b-mail">E-mail (optioneel)</label><input id="b-mail" type="email" autocomplete="off" placeholder="Ingevuld? Dan krijgt de gast een bevestiging">
+              <label for="b-opm">Opmerking (optioneel)</label><input id="b-opm" autocomplete="off">
+              <p class="fout" id="bfout" role="status"></p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <button type="button" class="btn" id="bopslaan">Boeking opslaan</button>
+                <button type="button" class="btn l" id="bstop">Annuleren</button>
+              </div>
+            </div>
+          </div>
           <div class="detail" id="detail"><h2>Tik op een tafel</h2><p style="margin:0">Dan zie je hier wie er zit.</p></div>
           <div class="legenda" style="margin-top:16px"><h2>Gezelschappen</h2><ul id="leg"></ul></div>
         </div>
@@ -103,7 +127,7 @@ th{background:#ebe6da;font-size:14px}
 {
 const API="/api/reserveringen";
 // Stoelen per tafel, gelijk aan index.html
-const CAP={1:4,2:2,3:4,4:2,5:4,6:4,7:4,8:4,9:2,10:4,11:4,12:4,13:4,14:4,15:4,16:2,17:4,18:4,19:4,20:4,21:4,22:4,23:4,24:4,25:4};
+const CAP={1:4,2:2,3:4,4:2,5:4,6:4,7:4,8:4,9:2,10:4,11:4,12:4,13:4,14:4,15:4,16:2,17:4,18:4,19:4,20:4,21:4,22:4,23:4,24:4,25:4,26:4};
 const TOTAAL=Object.values(CAP).reduce((a,b)=>a+b,0);
 // Plattegrond (gelijk aan index.html)
 const T = [
@@ -115,7 +139,8 @@ const T = [
  [14,590,442,80,120,4],[15,590,592,80,120,4],[16,592,757,73,70,2,'lr'],[17,590,883,80,120,4],
  [18,869,420,80,120,4],[19,869,562,80,120,4],
  [20,804,834,120,80,4],[21,976,834,120,80,4],[22,1140,834,120,80,4],
- [23,764,1136,120,80,4],[24,935,1136,120,80,4],[25,1105,1136,120,80,4]
+ [23,764,1136,120,80,4],[24,935,1136,120,80,4],[25,1105,1136,120,80,4],
+ [26,1065,506,90,90,4,'rond'] // ronde bartafel met barkrukken, achter 18 en 19
 ];
 const floor=`
  <rect x="20" y="80" width="490" height="1250" fill="#fff" stroke="#123f31" stroke-width="8"/>
@@ -132,11 +157,30 @@ const KLEUR=['#e63946','#2a9d8f','#f4a261','#457b9d','#9b5de5','#e9c46a','#06d6a
 const POS={};
 for(const [n,x,y,w,h,c,lr] of T){
   const o=32,p=[];
-  if(c===2){lr?p.push([x-o,y+h/2],[x+w+o,y+h/2]):p.push([x+w/2,y-o],[x+w/2,y+h+o]);}
+  if(lr==='rond'){const cx=x+w/2,cy=y+h/2,d=w/2+30;p.push([cx,cy-d],[cx,cy+d],[cx-d,cy],[cx+d,cy]);}
+  else if(c===2){lr?p.push([x-o,y+h/2],[x+w+o,y+h/2]):p.push([x+w/2,y-o],[x+w/2,y+h+o]);}
   else{const k=c/2;for(let j=0;j<k;j++){const f=(j+.5)/k;w>=h?p.push([x+w*f,y-o],[x+w*f,y+h+o]):p.push([x-o,y+h*f],[x+w+o,y+h*f]);}}
   POS[n]=p;
 }
-let gekozenTafel=null;
+let gekozenTafel=null, maken=false;
+const keuze=new Map(); // tafel -> aantal stoelen voor de nieuwe boeking
+const vrijeIdx=n=>{const {stoel}=wie();return POS[n].map((_,i)=>i).filter(i=>stoel[n+'-'+i]===undefined)};
+const nieuweStoel=(n,i)=>keuze.has(n)&&vrijeIdx(n).slice(0,keuze.get(n)).includes(i);
+function boekRijen(){
+  const rijen=[...keuze].sort((a,b)=>a[0]-b[0]);
+  const tot=rijen.reduce((a,x)=>a+x[1],0);
+  $('boekrows').innerHTML=rijen.map(([n,k])=>`<li><span>Tafel ${n}<br><small>${vrijeIdx(n).length} van ${CAP[n]} vrij</small></span><span class="stap"><button type="button" class="sq" data-n="${n}" data-d="-1" aria-label="Stoel minder aan tafel ${n}">−</button><b>${k}</b><button type="button" class="sq" data-n="${n}" data-d="1" aria-label="Stoel meer aan tafel ${n}">+</button></span></li>`).join('')
+    +(rijen.length?`<li><span>Totaal</span><b>${tot} ${tot===1?'persoon':'personen'}</b></li>`:'<li><span>Nog geen tafel gekozen.</span></li>');
+}
+function startBoeken(){
+  if(welke!=='huidig')$('l-huidig').click();
+  kiesTab(true);
+  maken=true;keuze.clear();
+  for(const id of['b-naam','b-tel','b-mail','b-opm'])$(id).value='';
+  $('bfout').textContent='';$('nieuw').hidden=true;$('boekform').hidden=false;
+  boekRijen();tekenPlan();$('boekkaart').scrollIntoView({block:'nearest'});
+}
+function stopBoeken(){maken=false;keuze.clear();$('nieuw').hidden=false;$('boekform').hidden=true;tekenPlan()}
 const $=id=>document.getElementById(id);
 let pin='', lijst=[], opTafel=false, welke='huidig';
 try{pin=sessionStorage.getItem('kpin')||''}catch(e){}
@@ -167,15 +211,16 @@ const kort=(t,max)=>t.length>max?t.slice(0,max-1)+'…':t;
 function tekenPlan(){
   const {perTafel,stoel}=wie();
   $('oud').hidden=welke==='huidig';
-  $('plan').innerHTML=floor.replace(/class="lbl"/g,'class="lbl"')+T.map(([n,x,y,w,h,c])=>{
+  $('plan').innerHTML=floor+T.map(([n,x,y,w,h,c,lr])=>{
     const namen=(perTafel[n]||[]).map(([r])=>r.naam);
     const max=w>=110?12:7;
     const regels=namen.slice(0,2).map((nm,i)=>`<text class="nm" x="${x+w/2}" y="${y+h/2+20+i*20}" font-size="17">${esc(kort(nm,max))}</text>`).join('')+(namen.length>2?`<text class="nm" x="${x+w/2}" y="${y+h/2+60}" font-size="17">+${namen.length-2}</text>`:'');
     const ty=namen.length?y+h/2-(h>90?18:8):y+h/2+14;
-    return `<g class="t${gekozenTafel===n?' sel':''}" data-n="${n}" tabindex="0" role="button" aria-label="Tafel ${n}">
-      <rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
+    const gekozen=maken?keuze.has(n):gekozenTafel===n;
+    return `<g class="t${gekozen?' sel':''}" data-n="${n}" tabindex="0" role="button" aria-label="Tafel ${n}">
+      <rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="${lr==='rond'?w/2:10}"/>
       <text x="${x+w/2}" y="${ty}" font-size="${namen.length?28:40}">${n}</text>${h>90||w>=110?regels:''}</g>`+
-      POS[n].map((q,i)=>{const ri=stoel[n+'-'+i];return `<circle class="ch" cx="${q[0]}" cy="${q[1]}" r="22" fill="${ri===undefined?'#fff':KLEUR[ri%KLEUR.length]}"/>`}).join('');
+      POS[n].map((q,i)=>{const ri=stoel[n+'-'+i];return `<circle class="ch" cx="${q[0]}" cy="${q[1]}" r="${lr==='rond'?18:22}" fill="${ri!==undefined?KLEUR[ri%KLEUR.length]:(maken&&nieuweStoel(n,i)?'#123f31':'#fff')}"/>`}).join('');
   }).join('');
   $('leg').innerHTML=lijst.length?lijst.map((r,ri)=>`<li><span class="dot" style="background:${KLEUR[ri%KLEUR.length]}"></span><span><b>${esc(r.naam)}</b> – ${r.personen} pers.<br><small>${esc(tafels(r))}</small></span></li>`).join(''):'<li>Nog geen reserveringen.</li>';
   toonDetail();
@@ -210,7 +255,38 @@ function kiesTab(plan){
 }
 $('tab-lijst').addEventListener('click',()=>kiesTab(false));
 $('tab-plan').addEventListener('click',()=>kiesTab(true));
-const kiesTafel=e=>{const g=e.target.closest('.t');if(!g)return;gekozenTafel=+g.dataset.n;tekenPlan();};
+const kiesTafel=e=>{
+  const g=e.target.closest('.t');if(!g)return;const n=+g.dataset.n;
+  if(maken){
+    if(keuze.has(n))keuze.delete(n);
+    else{const v=vrijeIdx(n).length;if(!v){$('bfout').textContent=`Tafel ${n} is vol.`;return}keuze.set(n,v)}
+    $('bfout').textContent='';boekRijen();tekenPlan();return;
+  }
+  gekozenTafel=n;tekenPlan();
+};
+$('nieuw').addEventListener('click',startBoeken);
+$('nieuw2').addEventListener('click',startBoeken);
+$('bstop').addEventListener('click',stopBoeken);
+$('boekrows').addEventListener('click',e=>{
+  const b=e.target.closest('[data-d]');if(!b)return;const n=+b.dataset.n;
+  const v=Math.max(0,Math.min(vrijeIdx(n).length,(keuze.get(n)||0)+ +b.dataset.d));
+  v?keuze.set(n,v):keuze.delete(n);boekRijen();tekenPlan();
+});
+$('bopslaan').addEventListener('click',async()=>{
+  const naam=$('b-naam').value.trim();
+  if(!keuze.size){$('bfout').textContent='Tik eerst een tafel aan.';return}
+  if(!naam){$('bfout').textContent='Vul een naam in.';return}
+  const stoelen={};for(const [n,k] of keuze)stoelen[n]=vrijeIdx(n).slice(0,k);
+  const knop=$('bopslaan');knop.disabled=true;knop.textContent='Bezig…';
+  try{
+    const r=await fetch(`${API}?pin=${encodeURIComponent(pin)}&lijst=huidig`,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({naam,tel:$('b-tel').value,mail:$('b-mail').value,opm:$('b-opm').value,stoelen})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){stopBoeken();await laad();$('afout').textContent='';}
+    else{$('bfout').textContent=d.fout||'Opslaan lukte niet.';if(r.status===409)await laad();}
+  }catch(err){$('bfout').textContent='Geen verbinding. Probeer het nog eens.'}
+  knop.disabled=false;knop.textContent='Boeking opslaan';
+});
 $('plan').addEventListener('click',kiesTafel);
 $('plan').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();kiesTafel(e)}});
 for(const w of ['huidig','pizza','brunch','diner'])$('l-'+w).addEventListener('click',()=>{
