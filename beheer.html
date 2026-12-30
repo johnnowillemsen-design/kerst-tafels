@@ -61,7 +61,7 @@ th{background:#ebe6da;font-size:14px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1 id="kop">Reserveringen Hamburger en spareribs 30 december</h1></div></header>
+<header><div class="wrap"><h1 id="kop">Reserveringen Oud en nieuw barbecue 31 december</h1></div></header>
 <main class="wrap">
   <form id="login">
     <label for="pin" style="display:block;font-weight:600;margin-bottom:6px">Pincode</label>
@@ -72,7 +72,8 @@ th{background:#ebe6da;font-size:14px}
 
   <section id="app" hidden>
     <div class="bar" role="group" aria-label="Kies lijst">
-      <button type="button" class="btn" id="l-huidig" aria-pressed="true">Hamburger en spareribs 30 december</button>
+      <button type="button" class="btn" id="l-huidig" aria-pressed="true">Oud en nieuw barbecue 31 december</button>
+      <button type="button" class="btn l" id="l-burger" aria-pressed="false">Hamburger en spareribs 30 december</button>
       <button type="button" class="btn l" id="l-pizza" aria-pressed="false">Pizza avond 28 december</button>
       <button type="button" class="btn l" id="l-brunch" aria-pressed="false">Brunch 26 december</button>
       <button type="button" class="btn l" id="l-diner" aria-pressed="false">Kerstdiner</button>
@@ -289,9 +290,9 @@ $('bopslaan').addEventListener('click',async()=>{
 });
 $('plan').addEventListener('click',kiesTafel);
 $('plan').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();kiesTafel(e)}});
-for(const w of ['huidig','pizza','brunch','diner'])$('l-'+w).addEventListener('click',()=>{
+for(const w of ['huidig','burger','pizza','brunch','diner'])$('l-'+w).addEventListener('click',()=>{
   welke=w;
-  for(const v of ['huidig','pizza','brunch','diner']){const b=$('l-'+v);b.setAttribute('aria-pressed',v===w);b.classList.toggle('l',v!==w)}
+  for(const v of ['huidig','burger','pizza','brunch','diner']){const b=$('l-'+v);b.setAttribute('aria-pressed',v===w);b.classList.toggle('l',v!==w)}
   $('kop').textContent='Reserveringen '+$('l-'+w).textContent;gekozenTafel=null;
   $('detail').innerHTML='<h2>Tik op een tafel</h2><p style="margin:0">Dan zie je hier wie er zit.</p>';
   laad();
