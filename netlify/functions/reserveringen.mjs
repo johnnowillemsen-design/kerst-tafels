@@ -21,6 +21,7 @@ import nodemailer from "nodemailer";
 // Aantal stoelen per tafel. Moet overeenkomen met de plattegrond in index.html.
 const CAP = {
   1: 4, 2: 2, 3: 4, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 2, 10: 4, 11: 4, 12: 4, 13: 4, 14: 4, 15: 4, 16: 2, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 22: 4, 23: 4, 24: 4, 25: 4,
+  26: 4, // ronde bartafel met 4 barkrukken
 };
 
 
@@ -29,7 +30,7 @@ const EVENT = {
   key: "burger-2026-12-30",                  // aparte lijst per evenement
   naam: "Hamburger en spareribs avond",
   wanneer: "woensdag 30 december, inloop 17:00",
-  open: new Date("2026-12-30T13:00:00+01:00"), // reserveren opent
+  open: new Date("2026-12-30T00:00:00+01:00"), // reserveren opent
   dicht: new Date("2026-12-30T16:00:00+01:00"), // reserveren sluit
   geblokkeerd: [],                           // tafelnummers die niet te reserveren zijn, bijv. [11, 12, 13]
 };
@@ -67,11 +68,12 @@ function bezet(lijst) {
 
 const tekst = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-function controleer(body) {
+function controleer(body, beheer = false) {
   const naam = tekst(body?.naam, 80);
   if (!naam) return { fout: "Vul je naam in." };
   const mail = tekst(body?.mail, 120);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { fout: "Vul een geldig e-mailadres in." };
+  // Gasten moeten een e-mailadres invullen; bij een boeking vanuit beheer mag het leeg blijven
+  if (!(beheer && !mail) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { fout: "Vul een geldig e-mailadres in." };
   const tel = tekst(body?.tel, 30);
   const opm = tekst(body?.opm, 500);
   const stoelen = {};
@@ -95,7 +97,7 @@ function tafelTekst(stoelen) {
 }
 
 // Stuurt de gast een bevestiging en de eigenaar een kopie. Geeft true terug als de mail aan de gast is verstuurd.
-async function stuurMail(r) {
+async function stuurMail(r, kopie = true) {
   // spaties en enters weghalen: die sluipen er makkelijk in bij kopiëren en plakken
   const schoon = (v) => (v || "").replace(/\s+/g, "");
   const SMTP_HOST = schoon(process.env.SMTP_HOST);
@@ -143,7 +145,7 @@ async function stuurMail(r) {
     await transport.sendMail({ from: van, to: r.mail, replyTo: MAIL_KOPIE || SMTP_USER, subject: `Uw tafel is geboekt – ${EVENT.naam}`, text: tekstMail, html });
     gelukt = true;
   } catch (e) { console.error("Mail aan gast mislukt:", e.message); }
-  try {
+  if (kopie) try {
     await transport.sendMail({
       from: van, to: MAIL_KOPIE || SMTP_USER, replyTo: r.mail,
       subject: `Nieuwe reservering ${EVENT.naam}: ${r.naam} (${pers})`,
@@ -158,7 +160,8 @@ export default async (req) => {
   const url = new URL(req.url);
   const pin = url.searchParams.get("pin");
   // Beheer kan een oudere lijst bekijken met ?lijst=diner; gasten gebruiken altijd het huidige evenement
-  const KEY = (pin !== null && LIJSTEN[url.searchParams.get("lijst")]) || EVENT.key;
+  // Beheer kan een oudere lijst bekijken met ?lijst=diner; nieuwe boekingen gaan altijd naar het huidige evenement
+  const KEY = (req.method !== "POST" && pin !== null && LIJSTEN[url.searchParams.get("lijst")]) || EVENT.key;
 
   const lees = async () => {
     const r = await store.getWithMetadata(KEY, { type: "json" });
@@ -178,13 +181,17 @@ export default async (req) => {
   }
 
   if (req.method === "POST") {
+    // Met de pincode is het een boeking vanuit beheer: altijd toegestaan, ook buiten de openingstijden
+    const beheer = pin !== null;
+    if (beheer && !pinOk(pin)) return json({ fout: "Onjuiste pincode." }, 401);
     const st = status();
-    if (!st.open) return json({ fout: st.melding, melding: st.melding, gesloten: true }, 403);
+    if (!beheer && !st.open) return json({ fout: st.melding, melding: st.melding, gesloten: true }, 403);
     let body;
     try { body = await req.json(); } catch { return json({ fout: "Ongeldige aanvraag." }, 400); }
-    const r = controleer(body);
+    const r = controleer(body, beheer);
     if (r.fout) return json({ fout: r.fout }, 400);
-    if (Object.keys(r.stoelen).some((t) => EVENT.geblokkeerd.includes(Number(t))))
+    if (beheer) r.door = "beheer";
+    if (!beheer && Object.keys(r.stoelen).some((t) => EVENT.geblokkeerd.includes(Number(t))))
       return json({ fout: "Deze tafel is niet te reserveren." }, 400);
 
     for (let poging = 0; poging < 5; poging++) {
@@ -195,7 +202,7 @@ export default async (req) => {
       const nieuw = { id: crypto.randomUUID(), tijd: new Date().toISOString(), ...r };
       const res = await schrijf([...lijst, nieuw], etag);
       if (res.modified) {
-        const mail = await stuurMail(nieuw);
+        const mail = nieuw.mail ? await stuurMail(nieuw, !beheer) : false;
         return json({ ok: true, id: nieuw.id, personen: r.personen, mail });
       }
     }
